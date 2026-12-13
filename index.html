@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pine Labs Cloud POS Integration — Field Guide</title>
+  <meta name="description" content="Interactive Pine Labs Plutus Cloud POS integration guide with a live transaction wire inspector, searchable glossary, void vs. refund helper, and pre-go-live checklist." />
+  <link rel="canonical" href="https://diiya07.github.io/pine-labs-cloud-pos-guide/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Pine Labs Cloud POS Integration — Field Guide" />
+  <meta property="og:description" content="Interactive Pine Labs Plutus Cloud POS integration guide with a live wire inspector, glossary, void/refund helper, and go-live checklist." />
+  <meta property="og:url" content="https://diiya07.github.io/pine-labs-cloud-pos-guide/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Pine Labs Cloud POS Integration — Field Guide" />
+  <meta name="twitter:description" content="Interactive Pine Labs Plutus Cloud POS integration guide with a live wire inspector, glossary, void/refund helper, and go-live checklist." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "POS Terminal Integration, from Zero to Production (Pine Labs Cloud Guide)",
+    "description": "Interactive Pine Labs Plutus Cloud POS integration guide covering transaction lifecycle, RRN/Auth Code/PTR glossary, Cancel vs. Void vs. Refund, RBI/PCI-DSS compliance, and pre-go-live checks.",
+    "url": "https://diiya07.github.io/pine-labs-cloud-pos-guide/",
+    "author": {
+      "@type": "Person",
+      "name": "diiya07"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --accent-text: #115e59;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --code-bg: #0f172a;
+      --code-border: #1e293b;
+      --code-text: #e2e8f0;
+      --code-key: #7dd3fc;
+      --code-str: #86efac;
+      --code-num: #fcd34d;
+    }
+    [data-theme="dark"] {
+      --bg: #0b0d0f;
+      --bg-subtle: #121619;
+      --bg-hover: #191f24;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --muted: #8b949e;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.09);
+      --accent-text: #5eead4;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.1);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.1);
+      --code-bg: #07090b;
+      --code-border: #1f242c;
+      --code-text: #e6edf3;
+      --code-key: #79c0ff;
+      --code-str: #7ee787;
+      --code-num: #f2cc60;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout Shell */
+    .layout {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Left Rail */
+    .rail {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+      padding: 28px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+    }
+    .rail-head {
+      padding: 0 8px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .rail-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-text);
+    }
+    .rail-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .rail-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 16px;
+    }
+    .rail-link {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .rail-link:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+    .rail-link.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    .rail-link span.num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0.75;
+    }
+    .rail-link.active span.num { color: var(--accent-text); opacity: 1; }
+    .rail-foot {
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Main Document Canvas */
+    .doc {
+      width: 100%;
+      padding: clamp(24px, 4vw, 44px) clamp(16px, 4vw, 64px) 96px;
+      min-width: 0;
+    }
+    .doc-header {
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .meta-row strong { color: var(--text-secondary); font-weight: 600; }
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(28px, 3.6vw, 40px);
+      font-weight: 750;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      max-width: 24ch;
+    }
+    .lead {
+      font-size: 16.5px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+      max-width: 68ch;
+      margin: 0;
+    }
+
+    section {
+      padding-bottom: 48px;
+      margin-bottom: 48px;
+      border-bottom: 1px solid var(--border);
+      scroll-margin-top: 28px;
+    }
+    section:last-of-type { border-bottom: 0; margin-bottom: 0; }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    h2 .sec-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent-text);
+    }
+    h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--text);
+    }
+    .sec-intro {
+      color: var(--text-secondary);
+      max-width: 70ch;
+      margin: 0 0 24px;
+    }
+
+    /* Controls & Buttons */
+    .btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-secondary);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 550;
+      line-height: 1.4;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .btn:hover { background: var(--bg-hover); color: var(--text); }
+    .btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+    .btn-ghost {
+      flex: 1;
+      justify-content: center;
+      font-size: 12px;
+      padding: 6px 8px;
+      border-color: var(--border);
+    }
+
+    /* 1. Architecture Flow Strip */
+    .arch-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      overflow-x: auto;
+      margin-bottom: 24px;
+    }
+    .arch-node {
+      padding: 16px 18px;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+    .arch-node:last-child { border-right: 0; }
+    .arch-proto {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--accent-text);
+      margin-bottom: 6px;
+    }
+    .arch-name { font-weight: 650; font-size: 14px; margin-bottom: 4px; }
+    .arch-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+    /* Clean Tables */
+    .table-frame {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 14px;
+      background: var(--bg-subtle);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td strong { color: var(--text); font-weight: 600; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--text);
+    }
+
+    .tag-secret {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--danger);
+      background: var(--danger-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    /* 2. Glossary — Clean Flat Grid (no nested pill boxes) */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .search-input {
+      width: 100%;
+      max-width: 320px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .search-input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+    }
+    .glossary-cell {
+      padding: 16px 18px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .glossary-owner {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .glossary-term {
+      font-size: 14.5px;
+      font-weight: 650;
+      color: var(--text);
+      margin-bottom: 6px;
+      overflow-wrap: anywhere;
+    }
+    .glossary-def {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    /* 3. API Inspector / Flow Simulator */
+    .inspector {
+      display: grid;
+      grid-template-columns: minmax(260px, 0.95fr) minmax(300px, 1.05fr);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .step-rail {
+      background: var(--bg-subtle);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .step-item {
+      cursor: pointer;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 13px 16px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      transition: background 0.12s ease;
+    }
+    .step-item:last-child { border-bottom: 0; }
+    .step-item:hover { background: var(--bg-hover); }
+    .step-item.active {
+      background: var(--bg);
+      color: var(--text);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .step-idx {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      padding-top: 2px;
+    }
+    .step-item.active .step-idx { color: var(--accent-text); }
+    .step-label { font-size: 13.5px; font-weight: 600; display: block; }
+    .step-sub { font-size: 12px; color: var(--muted); margin-top: 2px; display: block; }
+
+    .wire-pane {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .wire-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: #94a3b8;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--code-border);
+    }
+    .wire-pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .wire-note {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      border-top: 1px solid var(--code-border);
+      padding-top: 12px;
+    }
+
+    /* 4. Segmented Decision Panel */
+    .segment-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .decision-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      background: var(--bg-subtle);
+      margin-bottom: 18px;
+    }
+    .decision-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .decision-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 5px;
+    }
+    .tag-ok { background: var(--accent-soft); color: var(--accent-text); }
+    .tag-warn { background: var(--warn-soft); color: var(--warn); }
+    .tag-danger { background: var(--danger-soft); color: var(--danger); }
+
+    .note-strip {
+      border-left: 2px solid var(--accent);
+      padding: 4px 0 4px 16px;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      max-width: 72ch;
+    }
+
+    /* 5 & 6. Editorial 2-Col Lists (clean hairline rules, no boxes) */
+    .ruled-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 24px 36px;
+    }
+    .ruled-item {
+      padding-top: 14px;
+      border-top: 1px solid var(--border-strong);
+    }
+    .ruled-item p {
+      margin: 6px 0 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* 7. Checklist */
+    .chk-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 11px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .chk-row:last-child { border-bottom: 0; }
+    .chk-row input { margin-top: 4px; accent-color: var(--accent); }
+    .chk-row input:checked + span { color: var(--muted); text-decoration: line-through; }
+
+    /* Responsive */
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .rail {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        padding: 10px 16px;
+        gap: 8px;
+      }
+      .rail-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 0 8px;
+      }
+      .rail-nav { flex-direction: row; overflow-x: auto; white-space: nowrap; margin-top: 0; padding-bottom: 2px; }
+      .rail-foot { padding-top: 6px; border-top: 0; }
+      .inspector { grid-template-columns: 1fr; }
+      .step-rail { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+    @media (max-width: 640px) {
+      .arch-strip { grid-template-columns: 1fr; }
+      .arch-node { border-right: 0; border-bottom: 1px solid var(--border); }
+      .arch-node:last-child { border-bottom: 0; }
+      .segment-bar { display: flex; width: 100%; }
+      .segment-bar .btn { flex: 1 1 auto; justify-content: center; }
+      .search-input { max-width: 100%; }
+    }
+    @media print {
+      .no-print, .rail { display: none !important; }
+      .layout { grid-template-columns: 1fr; }
+      .doc { padding: 0; }
+      section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- Left Navigation Rail -->
+    <aside class="rail no-print">
+      <div>
+        <div class="rail-head">
+          <div class="rail-kicker">POS Field Guide</div>
+          <div class="rail-title">Pine Labs Cloud</div>
+        </div>
+        <nav class="rail-nav" id="railNav">
+          <a class="rail-link active" href="#actors"><span class="num">01</span> Who Provides What</a>
+          <a class="rail-link" href="#glossary"><span class="num">02</span> IDs &amp; Glossary</a>
+          <a class="rail-link" href="#lifecycle"><span class="num">03</span> Live Flow Inspector</a>
+          <a class="rail-link" href="#settlement"><span class="num">04</span> Settlement &amp; Reversals</a>
+          <a class="rail-link" href="#compliance"><span class="num">05</span> Rules &amp; Compliance</a>
+          <a class="rail-link" href="#decisions"><span class="num">06</span> Design Decisions</a>
+          <a class="rail-link" href="#checklist"><span class="num">07</span> Go-Live Checklist</a>
+        </nav>
+      </div>
+      <div class="rail-foot">
+        <button class="btn btn-ghost" onclick="toggleTheme()" id="themeBtn">Dark Mode</button>
+        <button class="btn btn-ghost" onclick="window.print()">Print PDF</button>
+      </div>
+    </aside>
+
+    <!-- Main Document -->
+    <main class="doc">
+      <header class="doc-header">
+        <div class="meta-row">
+          <span><strong>Scope:</strong> In-Person Card &amp; Dynamic UPI POS</span>
+          <span><strong>Stack:</strong> Web App &rarr; Pine Labs Plutus Cloud &rarr; Handheld Terminal</span>
+        </div>
+        <h1>POS Terminal Integration, from Zero to Production</h1>
+        <p class="lead">
+          How physical card and UPI machines communicate with a web application, who issues every credential, how funds settle into a merchant bank account, Indian regulatory rules (RBI / NPCI / PCI-DSS), and the real engineering trade-offs behind a production checkout.
+        </p>
+      </header>
+
+      <!-- 01 -->
+      <section id="actors">
+        <h2><span class="sec-num">01</span> Who Provides What</h2>
+        <p class="sec-intro">
+          Browsers cannot read EMV chips or capture encrypted card PINs. In-person payments delegate card and UPI input to a tamper-resistant <strong>PCI-PTS certified POS terminal</strong>; your application only creates the bill, pushes the amount through Pine Labs Cloud, and records the verified bank receipt.
+        </p>
+
+        <div class="arch-strip">
+          <div class="arch-node">
+            <div class="arch-proto">UI + API</div>
+            <div class="arch-name">1. Your Web App</div>
+            <div class="arch-desc">Calculates ₹ due, starts POS call, polls status, writes DB ledger.</div>
+          </div>
+          <div class="arch-node">
+            <div class="arch-proto">HTTPS &middot; JSON</div>
+            <div class="arch-name">2. Pine Labs Cloud</div>
+            <div class="arch-desc">Validates MID, Store, Client &amp; Token; queues bill to terminal.</div>
+          </div>
+          <div class="arch-node">
+            <div class="arch-proto">Wi-Fi / 4G</div>
+            <div class="arch-name">3. Handheld POS</div>
+            <div class="arch-desc">Shows ₹ amount, encrypts chip/tap/PIN or renders Dynamic QR.</div>
+          </div>
+          <div class="arch-node">
+            <div class="arch-proto">Visa / MC / NPCI</div>
+            <div class="arch-name">4. Card &amp; UPI Rails</div>
+            <div class="arch-desc">Routes encrypted authorization between customer and merchant banks.</div>
+          </div>
+          <div class="arch-node">
+            <div class="arch-proto">T+1 Clearing</div>
+            <div class="arch-name">5. Acquiring Bank</div>
+            <div class="arch-desc">Settles batched transactions into your business bank account.</div>
+          </div>
+        </div>
+
+        <div class="table-frame">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Provided By</th>
+                <th>Where It Lives</th>
+                <th>Handling Rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Physical Terminal + Plutus App</strong></td>
+                <td>Pine Labs / Acquiring Bank</td>
+                <td>Reception counter (connects via Wi-Fi / 4G)</td>
+                <td>Keep idle on Home screen</td>
+              </tr>
+              <tr>
+                <td><strong>Merchant ID &amp; Store ID</strong></td>
+                <td>Pine Labs / Acquiring Bank</td>
+                <td>Terminal Account menu &amp; backend <code>.env</code></td>
+                <td>Must match Prod vs UAT</td>
+              </tr>
+              <tr>
+                <td><strong>POS ID / Terminal ID (TID)</strong></td>
+                <td>Acquiring Bank / Pine Labs</td>
+                <td>Terminal header &amp; printed slips</td>
+                <td>Tied to settlement batch</td>
+              </tr>
+              <tr>
+                <td><strong>Hardware S/N &amp; Hardware ID</strong></td>
+                <td>Manufacturer / Pine Labs</td>
+                <td>Device sticker &amp; <em>Account &rarr; Device Details</em></td>
+                <td>Maps unit to Store/Client</td>
+              </tr>
+              <tr>
+                <td><strong>Cloud Client ID &amp; Security Token</strong></td>
+                <td>Pine Labs Cloud Onboarding</td>
+                <td>Onboarding sheet &rarr; backend <code>.env</code> only</td>
+                <td><span class="tag-secret">SECRET &middot; Never in JS/Git</span></td>
+              </tr>
+              <tr>
+                <td><strong>Order ID, Amount, Ledger</strong></td>
+                <td>Your Engineering Team</td>
+                <td>Frontend UI, Backend API, Database</td>
+                <td>Server owns final balance</td>
+              </tr>
+              <tr>
+                <td><strong>RRN &amp; Auth Code</strong></td>
+                <td>Card Network / Issuer Bank</td>
+                <td>Returned on <code>COMPLETED</code> status</td>
+                <td>Store permanently for audits</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section id="glossary">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom:4px;"><span class="sec-num">02</span> IDs &amp; Payment Glossary</h2>
+            <span style="font-size:13px; color:var(--muted);">Every identifier you will see in code, terminal menus, or bank statements.</span>
+          </div>
+          <input id="gSearch" type="search" class="search-input no-print" placeholder="Filter terms (e.g. RRN, PTR, Paise)..." />
+        </div>
+        <div id="gGrid" class="glossary-grid"></div>
+      </section>
+
+      <!-- 03 -->
+      <section id="lifecycle">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom:4px;"><span class="sec-num">03</span> Live Transaction Lifecycle</h2>
+            <span style="font-size:13px; color:var(--muted);">Click any step to inspect what crosses the wire at that moment.</span>
+          </div>
+          <div class="segment-bar no-print" style="margin:0;">
+            <button class="btn active" data-sc="success">Happy Path (₹500 Partial)</button>
+            <button class="btn" data-sc="cancel">Customer Cancels</button>
+            <button class="btn" data-sc="mismatch">Credential Mismatch</button>
+          </div>
+        </div>
+
+        <div class="inspector">
+          <div class="step-rail" id="stepRail"></div>
+          <div class="wire-pane" id="wirePane"></div>
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section id="settlement">
+        <h2><span class="sec-num">04</span> Settlement, Void vs. Refund</h2>
+        <p class="sec-intro">
+          Choosing between Cancel, Void, and Refund depends strictly on whether the customer has paid and whether the terminal's daily batch has settled.
+        </p>
+
+        <div class="segment-bar no-print">
+          <button class="btn active" data-vr="cancel">Before customer pays</button>
+          <button class="btn" data-vr="void">Paid today, batch still open</button>
+          <button class="btn" data-vr="refund">Paid earlier, batch already settled</button>
+        </div>
+
+        <div id="vrBox" class="decision-box"></div>
+
+        <div class="note-strip">
+          <strong>What is Batch Settlement?</strong> Throughout the day, approved card payments are held as authorizations inside an open batch (for example, <code>Batch 9001</code>). Running <strong>Settlement</strong> at closing sends that batch to the acquiring bank so funds transfer into your business bank account (typically T+1 business day). Confirm whether <strong>Auto-Settlement</strong> is enabled on your Pine Labs account; otherwise closing staff must tap <em>Settlement</em> on the device.
+        </div>
+      </section>
+
+      <!-- 05 -->
+      <section id="compliance">
+        <h2><span class="sec-num">05</span> Rules, Regulations &amp; Security</h2>
+        <p class="sec-intro">
+          Core compliance boundaries that protect merchants from liability and keep web applications out of heavy cardholder vault audits.
+        </p>
+
+        <div class="ruled-grid">
+          <div class="ruled-item">
+            <h3>PCI-DSS &amp; PCI-PTS Scope</h3>
+            <p>Never read, log, or store raw 16-digit card numbers (PAN), CVV, magnetic track data, or PIN blocks in browser state, server logs, or databases. Store only masked last-4 digits, <code>RRN</code>, <code>Auth Code</code>, and <code>PTR</code>.</p>
+          </div>
+          <div class="ruled-item">
+            <h3>RBI Contactless Limit &amp; KYC (India)</h3>
+            <p>RBI allows contactless NFC tap-and-pay without PIN up to <strong>₹5,000</strong> per transaction; above ₹5,000, the terminal enforces PIN entry. Store ID and Merchant ID must match the physical venue's KYC and linked bank account.</p>
+          </div>
+          <div class="ruled-item">
+            <h3>NPCI Dynamic UPI QR</h3>
+            <p>Generate a fresh <strong>Dynamic QR</strong> per bill rather than relying on static printed standees. Dynamic QR locks the exact rupee amount and order ID, eliminating short-payments and reused screenshots.</p>
+          </div>
+          <div class="ruled-item">
+            <h3>Backend Integrity Safeguards</h3>
+            <p>Keep <code>SecurityToken</code> exclusively in gitignored server <code>.env</code>. Convert all currency to integer <strong>paise</strong>. Never mark an order Paid when a status poll fails due to network loss—keep state <code>InFlight</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 06 -->
+      <section id="decisions">
+        <h2><span class="sec-num">06</span> Real Architecture Choices</h2>
+        <p class="sec-intro">
+          Practical UX and reliability trade-offs learned while wiring Pine Labs Cloud into a live booking dashboard.
+        </p>
+
+        <div class="ruled-grid">
+          <div class="ruled-item">
+            <h3>1. Avoid "Silent POS" Edit Screens</h3>
+            <p>Do not keep Card or UPI dropdowns inside an edit-booking form if saving only flips a database field without triggering the machine. Bridge edit flows directly to the live POS collection modal.</p>
+          </div>
+          <div class="ruled-item">
+            <h3>2. Gate Manual Fallback ("Record Directly")</h3>
+            <p>A manual override is useful during internet outages with a backup QR standee, but risky if open to every cashier. Restrict manual Card/UPI overrides to Manager/Admin roles.</p>
+          </div>
+          <div class="ruled-item">
+            <h3>3. Separate Card/UPI Buttons vs. Single POS Trigger</h3>
+            <p>Some Cloud SDK transports ignore <code>allowed_payment_modes</code> on v1 Cloud profiles and let the customer pick Card or UPI on the terminal itself. Simplify UI buttons if your device prompts on-screen.</p>
+          </div>
+          <div class="ruled-item">
+            <h3>4. Fail Loudly on Credential Mismatches</h3>
+            <p>Never silently fall back to mock simulation when live credentials are configured. Surfacing Pine Labs' real response (<code>ResponseCode=1: INVALID MERCHANT</code>) catches UAT-vs-Production mismatches immediately.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 -->
+      <section id="checklist">
+        <div class="toolbar">
+          <div>
+            <h2 style="margin-bottom:4px;"><span class="sec-num">07</span> Pre-Go-Live Checklist</h2>
+            <span style="font-size:13px; color:var(--muted);">Verify these five items before taking real customer payments.</span>
+          </div>
+          <span id="chkCount" style="font-family:monospace; font-size:13px; font-weight:700; color:var(--accent-text);">0 / 5 complete</span>
+        </div>
+
+        <div>
+          <label class="chk-row"><input type="checkbox" class="chk" /><span>Verified <code>Merchant ID</code>, <code>Store ID</code>, <code>POS ID</code>, and <code>Serial Number</code> inside <em>Account &rarr; Device Details</em>.</span></label>
+          <label class="chk-row"><input type="checkbox" class="chk" /><span>Confirmed Production Cloud credentials (not UAT) and <strong>Cloud Push (MQTT)</strong> enabled by Pine Labs support.</span></label>
+          <label class="chk-row"><input type="checkbox" class="chk" /><span>Stored <code>SecurityToken</code> strictly in gitignored server <code>.env</code> (verified zero exposure in frontend bundle).</span></label>
+          <label class="chk-row"><input type="checkbox" class="chk" /><span>Tested ₹1 end-to-end: Push wakes machine, Cancel clears screen, Partial payment updates balance, Final payment marks Paid.</span></label>
+          <label class="chk-row"><input type="checkbox" class="chk" /><span>Confirmed whether Auto-Settlement is active or trained closing staff on manual End-of-Day Batch Settlement.</span></label>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      document.getElementById('themeBtn').textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+    }
+
+    // Active Rail Scroll Spy
+    const links = Array.from(document.querySelectorAll('#railNav .rail-link'));
+    const secs = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+        }
+      });
+    }, { rootMargin: '-18% 0px -68% 0px' });
+    secs.forEach(s => io.observe(s));
+
+    // Glossary
+    const GLOSSARY = [
+      ['Merchant ID (MID)', 'Pine Labs / Bank', 'Variable-length numeric (or string) ID per account (e.g., 123456 in Pine Labs docs). Must match UAT vs Prod.'],
+      ['Store ID', 'Pine Labs', 'Variable-length numeric (N) branch ID under the Merchant ID (e.g., 60588 in Pine Labs docs).'],
+      ['Client ID', 'Pine Labs Cloud', 'Variable-length numeric (N) Cloud profile ID telling Cloud which terminal mapping receives the bill (e.g., 318462).'],
+      ['POS ID / Terminal ID (TID)', 'Acquirer / Pine Labs', 'Numeric terminal ID (bank ISO 8583 TIDs are commonly 8 chars, e.g., 99100421; app POS ID length varies, e.g., 9910042).'],
+      ['Hardware S/N & Hardware ID', 'Manufacturer', 'Device serial & internal hardware ID shown in Account -> Device Details (format varies by terminal model).'],
+      ['Security Token', 'Pine Labs Cloud', '36-char UUID (8-4-4-4-12 hex, e.g., 550e8400-e29b-41d4-a716-446655440000). Keep in server .env only.'],
+      ['PlutusTransactionReferenceID (PTR)', 'Pine Labs Cloud', 'Numeric tracking ID (e.g., 9876543) returned on upload. Required for checkStatus and cancel calls.'],
+      ['Transaction Number', 'Your Backend', 'Alphanumeric attempt ID (e.g., PL-A1B2C3D4E5F6) generated per push so retries never collide.'],
+      ['Billing Reference ID', 'Your App', 'Your Booking or Invoice ID (e.g., ORD-20261210-101) linking POS slips back to your ledger.'],
+      ['RRN & Auth Code', 'Card Network / Bank', '12-digit ISO 8583 RRN (e.g., 634418001234) & 6-char bank Auth Code (e.g., 482910) saved for audits.'],
+      ['Paise (Smallest Unit)', 'API Standard', 'Amounts are sent as integers in paise (₹1.50 = 150) to prevent floating-point rounding drift.'],
+      ['MQTT Push vs. Pull', 'Pine Labs / Device', 'Push wakes the terminal automatically; Pull requires staff to fetch queued bills inside the app.']
+    ];
+    const gGrid = document.getElementById('gGrid');
+    const gSearch = document.getElementById('gSearch');
+    function renderGlossary(q = '') {
+      const f = q.trim().toLowerCase();
+      const rows = GLOSSARY.filter(([t, o, d]) => (t + o + d).toLowerCase().includes(f));
+      gGrid.innerHTML = rows.map(([t, o, d]) => `
+        <div class="glossary-cell">
+          <div class="glossary-owner">${o}</div>
+          <div class="glossary-term">${t}</div>
+          <div class="glossary-def">${d}</div>
+        </div>
+      `).join('') || '<div class="glossary-cell" style="grid-column:1/-1;color:var(--muted);">No matching terms.</div>';
+    }
+    renderGlossary();
+    gSearch.addEventListener('input', e => renderGlossary(e.target.value));
+
+    // Flow Inspector
+    const FLOWS = {
+      success: [
+        { label: 'Cashier Sends ₹500', sub: 'Browser modal -> Backend API', channel: 'POST /api/pos/initiatePayment', wire: '{\n  "order_id": "ORD-20261210-101",\n  "amount": 500,\n  "payment_mode": "CARD"\n}', note: 'Order total is ₹1,798. Cashier collects ₹500 partial advance via Card.' },
+        { label: 'UploadBilledTransaction', sub: 'Backend -> Pine Labs Cloud', channel: 'https://instore-ism.pinelabs.com', wire: 'Request:  amount = 50000 (paise), store_id, client_id\nResponse: ResponseCode = 0 (TXN UPLOADED)\n          PlutusTransactionReferenceID = "9876543"', note: 'Cloud validates Merchant, Store, Client & SecurityToken and queues the bill.' },
+        { label: 'Terminal Prompts Customer', sub: 'Browser polls every 4s', channel: 'POST /api/pos/checkStatus', wire: 'Poll #1 -> state: OperationState.IN_FLIGHT (1001)\nTerminal Screen: "₹500.00 — Tap / Insert Card"', note: 'If a poll hits a transient network error, backend keeps state InFlight — never auto-completes.' },
+        { label: 'Bank Approves Transaction', sub: 'RRN & Auth Code returned', channel: 'GetCloudBasedTxnStatus -> COMPLETED', wire: '{\n  "status": "Completed",\n  "rrn": "634418001234",\n  "auth_code": "482910",\n  "terminal_id": "9910042"\n}', note: 'Terminal prints/shows Approved and sends receipt metadata back to Pine Labs Cloud.' },
+        { label: 'Atomic Ledger Saved', sub: 'Database updated', channel: 'orders + payment_transactions', wire: 'orders.payment_status = "partially_paid"\norders.paid_amount    = 500\norders.balance_amount = 1298', note: 'Dashboard shows "Paid: ₹500 | Due: ₹1298" and keeps Collect Payment active.' }
+      ],
+      cancel: [
+        { label: 'Bill Sent to Terminal', sub: 'Screen shows ₹500.00', channel: 'UploadBilledTransaction -> InFlight', wire: '{\n  "event_id": "evt-4410",\n  "cloud_reference": "9876544",\n  "status": "InFlight"\n}', note: 'Terminal wakes up and waits for customer tap or QR scan.' },
+        { label: 'Customer Switches to Cash', sub: 'Cashier clicks Cancel', channel: 'POST /api/pos/cancelPayment', wire: 'sdk.cancel("evt-4410", CloudCancelOptions(\n  plutus_transaction_reference_id = "9876544",\n  cancel_mode = CancelMode.NORMAL\n))', note: 'Calling sdk.cancel ensures the ₹500 prompt does not stay stuck on the handheld.' },
+        { label: 'Terminal Returns to Idle', sub: 'Zero money moved', channel: 'CancelResult(success=True)', wire: 'status: "Cancelled"\nOrder remains Pending (₹0 paid)', note: 'Cashier collects ₹500 Cash on the Cash tab cleanly.' }
+      ],
+      mismatch: [
+        { label: 'Backend Sends Cloud Call', sub: 'Uses MID 10042 / Client 3184620', channel: 'https://instore-ism.pinelabs.com', wire: '{\n  "merchant_id": "10042",\n  "store_id": "112040",\n  "client_id": "3184620"\n}', note: 'Meanwhile the physical handheld displays MID 7418520 / Store 8529630 / POS 9910042.' },
+        { label: 'Cloud Rejects in 106ms', sub: 'Fail-loud error surfacing', channel: 'HTTP 400 -> Modal Error Banner', wire: 'response_code = 1\nresponse_message = "INVALID MERCHANT"', note: 'Because silent mock fallback was removed, the backend surfaces the exact rejection immediately.' },
+        { label: 'Swap Env Credentials', sub: 'Zero code changes needed', channel: 'Backend/.env', wire: 'PINELABS_MERCHANT_ID=<PROD_MID>\nPINELABS_STORE_ID=<PROD_STORE>\nPINELABS_SECURITY_TOKEN=<PROD_TOKEN>', note: 'Once Pine Labs issues Production credentials mapped to the device S/N, update .env and retry.' }
+      ]
+    };
+
+    let activeSc = 'success', activeStep = 0;
+    const stepRail = document.getElementById('stepRail');
+    const wirePane = document.getElementById('wirePane');
+
+    function renderInspector() {
+      const steps = FLOWS[activeSc];
+      stepRail.innerHTML = steps.map((s, i) => `
+        <button class="step-item ${i === activeStep ? 'active' : ''}" data-idx="${i}">
+          <span class="step-idx">0${i + 1}</span>
+          <span>
+            <span class="step-label">${s.label}</span>
+            <span class="step-sub">${s.sub}</span>
+          </span>
+        </button>
+      `).join('');
+
+      stepRail.querySelectorAll('.step-item').forEach(btn => {
+        btn.addEventListener('click', () => { activeStep = Number(btn.dataset.idx); renderInspector(); });
+      });
+
+      const cur = steps[activeStep];
+      wirePane.innerHTML = `
+        <div>
+          <div class="wire-bar">
+            <span>${cur.channel}</span>
+            <span>Step ${activeStep + 1} / ${steps.length}</span>
+          </div>
+          <pre class="wire-pre" style="margin-top:14px;">${cur.wire}</pre>
+        </div>
+        <div class="wire-note">${cur.note}</div>
+      `;
+    }
+
+    document.querySelectorAll('[data-sc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeSc = btn.dataset.sc;
+        activeStep = 0;
+        document.querySelectorAll('[data-sc]').forEach(b => b.classList.toggle('active', b === btn));
+        renderInspector();
+      });
+    });
+    renderInspector();
+
+    // Settlement / Void / Refund
+    const VR = {
+      cancel: ['Use: CANCEL (CancelTransaction)', 'tag-ok', '₹0 Fee · Instant', 'Customer has not tapped a card or scanned QR yet. Click Cancel in the checkout modal (calls sdk.cancel) or press Cancel on the POS terminal. No money leaves any account.'],
+      void: ['Use: VOID (Before Batch Settlement)', 'tag-warn', 'Same-Day · Authorization Drops', 'Payment already succeeded today, and the terminal batch has NOT been settled yet. Trigger VOID with the original RRN/invoice on the terminal; the authorization hold drops off cleanly without full settlement cycle.'],
+      refund: ['Use: REFUND (After Batch Settlement)', 'tag-danger', '5–7 Bank Days · MDR Rules Apply', 'Batch settlement already closed and funds are moving into the merchant bank account. VOID is no longer possible — issue a REFUND against the original transaction reference.']
+    };
+    const vrBox = document.getElementById('vrBox');
+    function renderVR(key) {
+      const [title, cls, tag, body] = VR[key];
+      vrBox.innerHTML = `
+        <div class="decision-head">
+          <strong style="font-size:15px;">${title}</strong>
+          <span class="decision-tag ${cls}">${tag}</span>
+        </div>
+        <p style="margin:0; font-size:13.5px; color:var(--text-secondary); max-width:74ch;">${body}</p>
+      `;
+    }
+    document.querySelectorAll('[data-vr]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-vr]').forEach(b => b.classList.toggle('active', b === btn));
+        renderVR(btn.dataset.vr);
+      });
+    });
+    renderVR('cancel');
+
+    // Checklist
+    const chkBoxes = Array.from(document.querySelectorAll('.chk'));
+    const chkCount = document.getElementById('chkCount');
+    function syncChecklist() {
+      const n = chkBoxes.filter(c => c.checked).length;
+      chkCount.textContent = `${n} / ${chkBoxes.length} complete`;
+    }
+    chkBoxes.forEach(c => c.addEventListener('change', syncChecklist));
+    syncChecklist();
+  </script>
+</body>
+</html>
